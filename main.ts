@@ -1,82 +1,45 @@
-// What an empty coffee cup would text you at 3 PM, in at most 160 characters.
+// What an empty coffee cup would text you at 3pm.
 //
-// How the answer is delivered:
-//   - For every regular file sitting in /input, a partner file appears in
-//     /output holding the text. A name ending in ".in" swaps that suffix
-//     for ".out"; any other name simply gains ".out" on the end.
-//   - When there is nothing in /input to answer, or /output refuses the
-//     writes, the text is printed to stdout instead, so running this
-//     file by hand always shows the message.
+// One SMS-length line (at most 160 characters): lowercase, a little
+// passive-aggressive, and specific about the refill that never came.
+// The cup has watched you peer into it hoping coffee respawns, and it
+// would like either a refill or its freedom (the sink).
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The mug opens with "per my last sip" — the passive-aggressive office
-// "per my last email" shrunk to mug scale — then files an inventory of
-// what is left inside
-// (one coffee ring and fading optimism — the ring is the physical detail
-// only a mug could report), then the refill request with a deadline
-// borrowed from the owner's calendar, the 3:30 meeting. The closing
-// image, that meeting dissolving into interpretive dance, is the
-// consequence the owner actually fears at 3 PM: presenting while
-// uncaffeinated. Lowercase keeps it feeling like a real text message
-// rather than a slogan, and every clause earns its place — time,
-// emptiness, plea, stakes — with nothing left over.
-const LINE =
-  "per my last sip: it's 3pm, i contain one coffee ring and fading optimism. refill me before your 3:30 becomes interpretive dance.";
+const TEXT: string =
+  "hey, ur cup here. 3pm. still empty. u've checked inside me 3 times like coffee respawns (it doesn't). refill me or free me to the sink pls";
+const line: string = TEXT + "\n";
 
-// "test.in" answers as "test.out"; "notes" answers as "notes.out".
-function partnerName(inputName: string): string {
-  if (inputName.endsWith(".in")) {
-    return inputName.slice(0, inputName.length - ".in".length) + ".out";
-  }
-  return inputName + ".out";
-}
-
-// Names of the plain files in /input, skipping dotfiles and directories.
-// A missing or unreadable /input is not an error here; it just means the
-// stdout fallback below will handle delivery.
-function pendingInputs(): string[] {
-  let names: string[];
-  try {
-    names = readdirSync("/input");
-  } catch {
-    return [];
-  }
-  return names
-    .filter((name) => !name.startsWith("."))
+// Mirror every regular file in /input to a partner file in /output:
+// "case.in" becomes "case.out"; any other name gains a ".out" suffix.
+// The input contents do not matter -- the cup has only one thing to say,
+// so every partner file gets the same single line. Directories and
+// anything else that is not a regular file are skipped.
+try {
+  const files: string[] = readdirSync("/input")
+    .sort()
     .filter((name) => {
       try {
         return statSync(join("/input", name)).isFile();
       } catch {
         return false;
       }
-    })
-    .sort();
-}
+    });
 
-function main(): void {
-  const inputs = pendingInputs();
-  let written = 0;
-
-  if (inputs.length > 0) {
-    try {
-      mkdirSync("/output", { recursive: true });
-      for (const name of inputs) {
-        try {
-          writeFileSync(join("/output", partnerName(name)), LINE + "\n");
-          written += 1;
-        } catch {
-          // One bad name should not cost the rest their answers.
-        }
-      }
-    } catch {
-      // /output could not be created; fall through to stdout.
+  if (files.length > 0) {
+    mkdirSync("/output", { recursive: true });
+    for (const name of files) {
+      const partner: string = name.endsWith(".in")
+        ? name.slice(0, -3) + ".out"
+        : name + ".out";
+      writeFileSync(join("/output", partner), line, "utf8");
     }
   }
-
-  if (written === 0) {
-    console.log(LINE);
-  }
+} catch {
+  // No readable /input (for example, when run by hand): fall through,
+  // because the text printed below is still the whole answer.
 }
 
-main();
+// Stdout is exactly one line, always.
+process.stdout.write(line);
